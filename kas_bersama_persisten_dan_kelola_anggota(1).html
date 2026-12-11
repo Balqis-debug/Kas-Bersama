@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kas Bersama</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Inter,sans-serif;background:#f1f5f9}
+@keyframes fadeIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.modal-animate{animation:fadeIn .2s ease-out forwards}
+</style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col items-center py-4 px-3 sm:py-8">
+<div class="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
+<header class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center">
+<div><h1 class="font-bold text-lg tracking-tight">Kas Bersama</h1><p class="text-xs text-slate-400" id="mode-indicator">Mode: Tampilan Anggota</p></div>
+<button id="btn-auth-toggle" onclick="handleAuthButton()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700"><span id="text-auth-btn">Login Admin</span></button>
+</header>
+
+<section class="mx-4 mt-4 mb-2 p-6 text-white relative overflow-hidden rounded-3xl" style="background:#204638">
+<div class="absolute w-64 h-64 rounded-full pointer-events-none" style="background:rgba(255,255,255,.035);right:-90px;top:-100px"></div>
+<div class="absolute w-64 h-64 rounded-full pointer-events-none" style="background:rgba(255,255,255,.025);left:-100px;bottom:-180px"></div>
+<div class="relative z-10">
+<div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="text-sm tracking-[0.2em] uppercase" style="color:#a9c3b9">Saldo Kas Tersedia</p><h2 id="display-sisa-uang" class="text-3xl font-semibold mt-3 tracking-tight">Rp 2.000.000</h2></div><button id="btn-edit-modal" onclick="openEditModalKas()" class="hidden shrink-0 bg-white/15 text-white text-xs px-3 py-2 rounded-lg">Ubah Modal</button></div>
+<div class="mt-9 mb-7"><div class="w-full h-2.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.16)"><div id="display-progress" class="h-full rounded-full transition-all duration-700" style="width:100%;background:#83b5a0"></div></div></div>
+<div class="grid grid-cols-2 gap-4"><div><p class="text-sm mb-2" style="color:#a9c3b9">Modal Awal</p><p id="display-total-modal" class="text-lg font-medium break-words">Rp 2.000.000</p></div><div><p class="text-sm mb-2" style="color:#a9c3b9">Sedang Dipinjam</p><p id="display-total-dipinjam" class="text-lg font-medium break-words">Rp 0</p></div></div>
+</div></section>
+
+<section class="px-5 pt-5 pb-2"><div class="flex gap-2">
+<a id="link-wa-admin" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold py-3.5 px-4 rounded-2xl shadow-md flex items-center justify-center gap-2.5"><span class="text-xl">☏</span><span>Ajukan Pinjaman via WA Admin</span></a>
+<button id="btn-edit-wa" onclick="openEditWaModal()" title="Atur Admin" class="hidden bg-slate-100 text-slate-700 p-3.5 rounded-2xl border border-slate-200">⚙</button>
+</div><p class="text-[11px] text-center text-slate-400 mt-1.5">Klik tombol hijau di atas untuk menghubungi Admin jika ingin meminjam.</p></section>
+
+<section class="px-5 py-3">
+<div class="flex justify-between items-center mb-3"><h3 class="font-bold text-slate-800 text-sm uppercase tracking-wider">Daftar Anggota (<span id="member-count">6</span> Orang)</h3><span id="admin-hint-badge" class="hidden text-[11px] bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded-md">Mode Edit Aktif</span></div>
+<div id="member-list" class="space-y-2.5"></div>
+<div id="member-management" class="hidden grid grid-cols-2 gap-2 mt-3">
+<button onclick="openAddMemberModal()" class="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">＋ Tambah Anggota</button>
+<button onclick="showToast('Untuk menghapus, tekan tombol Hapus pada anggota yang dipilih.')" class="py-2.5 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Kelola / Hapus Anggota</button>
+</div>
+</section>
+
+<section class="px-5 pt-2 pb-6 bg-slate-50 border-t border-slate-100">
+<div class="flex justify-between items-center mb-3 mt-2"><h3 class="font-bold text-slate-800 text-sm uppercase tracking-wider">Catatan Riwayat</h3><button id="btn-clear-logs" onclick="clearLogs()" class="hidden text-xs text-rose-600 font-medium">Hapus Riwayat</button></div>
+<div id="activity-logs" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+</section>
+</div>
+
+<!-- Login -->
+<div id="modal-login" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl modal-animate">
+<h3 class="font-bold text-lg">Login Admin</h3><p class="text-xs text-slate-500 mt-1">Masukkan PIN Admin. PIN awal: <b>1234</b></p>
+<input type="password" id="input-admin-pin" maxlength="6" placeholder="Masukkan PIN..." class="w-full mt-4 px-3.5 py-2.5 border rounded-xl text-center text-lg font-bold tracking-widest">
+<p id="login-error-msg" class="text-xs text-rose-600 mt-1.5 hidden text-center">PIN salah! Coba lagi.</p>
+<div class="flex gap-2 mt-5"><button onclick="closeModal('modal-login')" class="flex-1 py-2.5 bg-slate-100 rounded-xl text-sm">Batal</button><button onclick="submitAdminLogin()" class="flex-1 py-2.5 bg-slate-900 text-white rounded-xl text-sm">Masuk</button></div>
+</div></div>
+
+<!-- Kelola anggota -->
+<div id="modal-member-action" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl modal-animate">
+<div class="flex justify-between items-center border-b pb-3"><h3 class="font-bold text-base">Kelola Anggota</h3><button onclick="closeModal('modal-member-action')" class="text-slate-400 text-xl">×</button></div>
+<div class="mt-3 space-y-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Anggota</label><div class="flex gap-2"><input id="edit-member-name" class="flex-1 px-3 py-2 border rounded-xl text-sm"><button onclick="saveMemberName()" class="px-3 py-2 bg-slate-800 text-white text-xs rounded-xl">Simpan</button></div></div>
+<div class="bg-slate-50 p-3 rounded-xl border flex justify-between"><span class="text-xs text-slate-500">Pinjaman Saat Ini:</span><b id="modal-current-loan" class="text-sm">Rp 0</b></div>
+<div><label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Transaksi (Rp)</label><input type="number" id="input-tx-amount" placeholder="Contoh: 200000" class="w-full px-3.5 py-2.5 border rounded-xl text-sm font-semibold"><p id="tx-error-msg" class="text-xs text-rose-600 mt-1 hidden"></p></div>
+<div class="grid grid-cols-2 gap-2.5"><button onclick="processTransaction('borrow')" class="py-2.5 bg-amber-500 text-white font-bold rounded-xl text-xs">＋ Tambah Pinjaman</button><button onclick="processTransaction('pay')" class="py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-xs">✓ Bayar / Cicil</button></div>
+<button onclick="deleteSelectedMember()" class="w-full py-2.5 bg-rose-50 text-rose-600 border border-rose-200 font-bold rounded-xl text-xs">Hapus Anggota Ini</button>
+</div></div></div>
+
+<!-- Tambah anggota -->
+<div id="modal-add-member" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl modal-animate">
+<h3 class="font-bold text-base">Tambah Anggota</h3><label class="block text-xs font-semibold text-slate-600 mt-3 mb-1">Nama Anggota Baru</label><input id="input-new-member" placeholder="Masukkan nama anggota" class="w-full px-3 py-2.5 border rounded-xl text-sm">
+<div class="flex gap-2 mt-5"><button onclick="closeModal('modal-add-member')" class="flex-1 py-2 bg-slate-100 rounded-xl text-xs font-semibold">Batal</button><button onclick="addMember()" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold">Tambah</button></div>
+</div></div>
+
+<!-- Pengaturan -->
+<div id="modal-settings-wa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl modal-animate">
+<h3 class="font-bold text-base">Pengaturan Admin</h3><div class="mt-3 space-y-3">
+<div><label class="block text-xs font-semibold mb-1">Nomor WA Admin (Awalan 62)</label><input id="input-wa-number" placeholder="6281234567890" class="w-full px-3 py-2 border rounded-xl text-sm"><p class="text-[10px] text-slate-400 mt-1">Gunakan kode negara 62 tanpa tanda + atau spasi.</p></div>
+<div><label class="block text-xs font-semibold mb-1">Ubah PIN Admin</label><input type="password" id="input-new-pin" maxlength="6" placeholder="PIN baru (minimal 4 angka)" class="w-full px-3 py-2 border rounded-xl text-sm"></div>
+</div><div class="flex gap-2 mt-5"><button onclick="closeModal('modal-settings-wa')" class="flex-1 py-2 bg-slate-100 rounded-xl text-xs">Batal</button><button onclick="saveWaSettings()" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs">Simpan</button></div>
+</div></div>
+
+<!-- Ubah modal kas -->
+<div id="modal-edit-kas" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl modal-animate">
+<h3 class="font-bold text-base">Ubah Total Modal Kas</h3><p class="text-xs text-slate-500 mt-1">Masukkan jumlah modal keseluruhan (Rp).</p><input type="number" id="input-total-modal" class="w-full mt-3 px-3 py-2 border rounded-xl text-sm font-bold">
+<div class="flex gap-2 mt-4"><button onclick="closeModal('modal-edit-kas')" class="flex-1 py-2 bg-slate-100 rounded-xl text-xs">Batal</button><button onclick="saveTotalModal()" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs">Simpan</button></div>
+</div></div>
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">Pesan notifikasi</div>
+
+<script>
+const STORAGE_KEY = "kasBersamaData_v2";
+const defaultState = {
+ isAdmin:false, adminPin:"1234", adminWa:"6281234567890", totalModal:2000000,
+ members:[
+  {id:1,name:"Anggota 1 (Budi)",loan:0},{id:2,name:"Anggota 2 (Siti)",loan:0},
+  {id:3,name:"Anggota 3 (Andi)",loan:0},{id:4,name:"Anggota 4 (Rina)",loan:0},
+  {id:5,name:"Anggota 5 (Dedi)",loan:0},{id:6,name:"Anggota 6 (Maya)",loan:0}
+ ],
+ logs:[]
+};
+function loadState(){
+ try{
+  const saved=localStorage.getItem(STORAGE_KEY);
+  if(!saved) return structuredClone(defaultState);
+  const parsed=JSON.parse(saved);
+  return {...structuredClone(defaultState),...parsed,isAdmin:false,
+   members:Array.isArray(parsed.members)?parsed.members:structuredClone(defaultState.members),
+   logs:Array.isArray(parsed.logs)?parsed.logs:[]};
+ }catch(e){console.warn("Gagal membaca data tersimpan",e);return structuredClone(defaultState)}
+}
+let appState=loadState();
+let selectedMemberId=null;
+function persistState(){
+ try{
+  const data={...appState,isAdmin:false};
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+ }catch(e){showToast("Penyimpanan gagal. Periksa ruang browser.");}
+}
+function formatRupiah(n){return "Rp "+Number(n||0).toLocaleString("id-ID")}
+function getCurrentTime(){const d=new Date();return d.toLocaleDateString("id-ID",{day:"2-digit",month:"short"})+", "+d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}
+function showToast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.remove("opacity-0");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.add("opacity-0"),2500)}
+function addLog(type,text){appState.logs.unshift({id:Date.now(),type,text,time:getCurrentTime()});if(appState.logs.length>300)appState.logs.length=300}
+function renderApp(){
+ const total=appState.members.reduce((s,m)=>s+Number(m.loan||0),0), balance=Number(appState.totalModal)-total;
+ document.getElementById("display-total-modal").textContent=formatRupiah(appState.totalModal);
+ document.getElementById("display-sisa-uang").textContent=formatRupiah(balance);
+ document.getElementById("display-total-dipinjam").textContent=formatRupiah(total);
+ document.getElementById("display-progress").style.width=(appState.totalModal>0?Math.max(0,Math.min(100,balance/appState.totalModal*100)):0)+"%";
+ document.getElementById("link-wa-admin").href="https://wa.me/"+appState.adminWa+"?text="+encodeURIComponent("Halo Admin, saya ingin mengajukan pinjaman dari Kas Kelompok.");
+ const adminIds=["btn-edit-modal","btn-edit-wa","admin-hint-badge","btn-clear-logs","member-management"];
+ document.getElementById("text-auth-btn").textContent=appState.isAdmin?"Keluar Admin":"Login Admin";
+ document.getElementById("mode-indicator").textContent=appState.isAdmin?"Mode: Admin (Akses Penuh)":"Mode: Tampilan Anggota";
+ document.getElementById("mode-indicator").className=appState.isAdmin?"text-xs text-emerald-400":"text-xs text-slate-400";
+ adminIds.forEach(id=>document.getElementById(id).classList.toggle("hidden",!appState.isAdmin));
+ document.getElementById("member-count").textContent=appState.members.length;
+ const list=document.getElementById("member-list");list.innerHTML="";
+ appState.members.forEach((m,i)=>{
+  const has=Number(m.loan)>0;
+  const status=has?`<span class="font-bold text-amber-700 bg-amber-100 px-3 py-1 rounded-xl text-xs">${formatRupiah(m.loan)}</span>`:`<span class="text-slate-400 bg-slate-100 px-3 py-1 rounded-xl text-xs font-medium">Belum meminjam</span>`;
+  const action=appState.isAdmin?`<button onclick="openMemberModal(${Number(m.id)})" class="ml-2 bg-slate-900 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">Atur</button>`:"";
+  list.insertAdjacentHTML("beforeend",`<div class="flex items-center justify-between p-3 rounded-2xl border ${has?"border-amber-200 bg-amber-50/30":"border-slate-100 bg-white"} shadow-sm"><div class="flex items-center gap-2.5 min-w-0"><div class="w-7 h-7 rounded-full ${has?"bg-amber-500 text-white":"bg-slate-200 text-slate-600"} flex items-center justify-center font-bold text-xs shrink-0">${i+1}</div><span class="font-semibold text-sm truncate">${escapeHtml(m.name)}</span></div><div class="flex items-center shrink-0">${status}${action}</div></div>`);
+ });
+ const logs=document.getElementById("activity-logs");logs.innerHTML="";
+ if(!appState.logs.length)logs.innerHTML='<p class="text-xs text-slate-400 text-center py-4">Belum ada catatan aktivitas.</p>';
+ else appState.logs.forEach(log=>{const dot=log.type==="borrow"?"bg-amber-500":log.type==="pay"?"bg-emerald-500":"bg-slate-400";logs.insertAdjacentHTML("beforeend",`<div class="bg-white p-3 rounded-xl border border-slate-100 flex items-start gap-2.5 text-xs shadow-sm"><span class="w-2 h-2 rounded-full ${dot} mt-1.5 shrink-0"></span><div class="flex-1"><p class="text-slate-700 font-medium leading-relaxed">${escapeHtml(log.text)}</p><span class="text-[10px] text-slate-400">${escapeHtml(log.time)}</span></div></div>`)});
+}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function openModal(id){const e=document.getElementById(id);e.classList.remove("hidden");e.classList.add("flex")}
+function closeModal(id){const e=document.getElementById(id);e.classList.add("hidden");e.classList.remove("flex")}
+function handleAuthButton(){if(appState.isAdmin){appState.isAdmin=false;renderApp();showToast("Berhasil keluar dari Mode Admin")}else{document.getElementById("input-admin-pin").value="";document.getElementById("login-error-msg").classList.add("hidden");openModal("modal-login");setTimeout(()=>document.getElementById("input-admin-pin").focus(),100)}}
+function submitAdminLogin(){if(document.getElementById("input-admin-pin").value===appState.adminPin){appState.isAdmin=true;closeModal("modal-login");renderApp();showToast("Login Admin Berhasil!")}else document.getElementById("login-error-msg").classList.remove("hidden")}
+document.getElementById("input-admin-pin").addEventListener("keyup",e=>{if(e.key==="Enter")submitAdminLogin()});
+function openMemberModal(id){if(!appState.isAdmin)return;selectedMemberId=id;const m=appState.members.find(x=>x.id===id);if(!m)return;document.getElementById("edit-member-name").value=m.name;document.getElementById("modal-current-loan").textContent=formatRupiah(m.loan);document.getElementById("input-tx-amount").value="";document.getElementById("tx-error-msg").classList.add("hidden");openModal("modal-member-action")}
+function saveMemberName(){const m=appState.members.find(x=>x.id===selectedMemberId),name=document.getElementById("edit-member-name").value.trim();if(!m||!name){showToast("Nama anggota tidak boleh kosong");return}m.name=name;addLog("info","Nama anggota diperbarui menjadi "+name);persistState();renderApp();showToast("Nama anggota diperbarui")}
+function processTransaction(type){
+ if(!appState.isAdmin)return;
+ const amount=Number(document.getElementById("input-tx-amount").value),err=document.getElementById("tx-error-msg");err.classList.add("hidden");
+ if(!Number.isSafeInteger(amount)||amount<=0){err.textContent="Masukkan nominal uang yang valid.";err.classList.remove("hidden");return}
+ const m=appState.members.find(x=>x.id===selectedMemberId);if(!m)return;
+ const borrowed=appState.members.reduce((s,x)=>s+Number(x.loan||0),0),balance=appState.totalModal-borrowed;
+ if(type==="borrow"){if(amount>balance){err.textContent="Sisa kas tidak cukup! Tersedia: "+formatRupiah(balance);err.classList.remove("hidden");return}m.loan+=amount;addLog("borrow",m.name+" meminjam sebesar "+formatRupiah(amount));showToast("Pinjaman berhasil dicatat")}
+ else{if(m.loan<=0){err.textContent="Anggota ini tidak memiliki pinjaman.";err.classList.remove("hidden");return}if(amount>m.loan){err.textContent="Nominal melebihi pinjaman ("+formatRupiah(m.loan)+")";err.classList.remove("hidden");return}m.loan-=amount;addLog("pay",m.name+" membayar "+formatRupiah(amount)+(m.loan===0?" (LUNAS)":" (Sisa: "+formatRupiah(m.loan)+")"));showToast("Pembayaran berhasil dicatat")}
+ persistState();closeModal("modal-member-action");renderApp();
+}
+function openAddMemberModal(){if(!appState.isAdmin)return;document.getElementById("input-new-member").value="";openModal("modal-add-member")}
+function addMember(){if(!appState.isAdmin)return;const name=document.getElementById("input-new-member").value.trim();if(!name){showToast("Masukkan nama anggota");return}const id=appState.members.reduce((max,m)=>Math.max(max,Number(m.id)||0),0)+1;appState.members.push({id,name,loan:0});addLog("info","Anggota baru ditambahkan: "+name);persistState();renderApp();closeModal("modal-add-member");showToast("Anggota berhasil ditambahkan")}
+function deleteSelectedMember(){if(!appState.isAdmin)return;const m=appState.members.find(x=>x.id===selectedMemberId);if(!m)return;if(Number(m.loan)>0){showToast("Anggota masih memiliki pinjaman. Lunasi dahulu.");return}if(!confirm('Hapus anggota "'+m.name+'" dari daftar?'))return;appState.members=appState.members.filter(x=>x.id!==selectedMemberId);addLog("info","Anggota dihapus: "+m.name);persistState();renderApp();closeModal("modal-member-action");showToast("Anggota berhasil dihapus")}
+function openEditWaModal(){if(!appState.isAdmin)return;document.getElementById("input-wa-number").value=appState.adminWa;document.getElementById("input-new-pin").value=appState.adminPin;openModal("modal-settings-wa")}
+function saveWaSettings(){if(!appState.isAdmin)return;const wa=document.getElementById("input-wa-number").value.replace(/\D/g,""),pin=document.getElementById("input-new-pin").value.trim();if(wa.length<9){showToast("Nomor WA tidak valid");return}if(!/^\d{4,6}$/.test(pin)){showToast("PIN harus 4 sampai 6 angka");return}appState.adminWa=wa;appState.adminPin=pin;addLog("info","Pengaturan nomor WA dan PIN Admin diperbarui");persistState();closeModal("modal-settings-wa");renderApp();showToast("Nomor WA dan PIN berhasil disimpan")}
+function openEditModalKas(){if(!appState.isAdmin)return;document.getElementById("input-total-modal").value=appState.totalModal;openModal("modal-edit-kas")}
+function saveTotalModal(){if(!appState.isAdmin)return;const val=Number(document.getElementById("input-total-modal").value),borrowed=appState.members.reduce((s,m)=>s+Number(m.loan||0),0);if(!Number.isSafeInteger(val)||val<borrowed){showToast("Modal tidak boleh lebih kecil dari total pinjaman");return}appState.totalModal=val;addLog("info","Total modal kas diubah menjadi "+formatRupiah(val));persistState();closeModal("modal-edit-kas");renderApp();showToast("Total modal kas diperbarui")}
+function clearLogs(){if(!appState.isAdmin)return;if(!confirm("Hapus seluruh catatan riwayat?"))return;appState.logs=[];persistState();renderApp();showToast("Catatan riwayat dibersihkan")}
+if(!appState.logs.length){appState.logs=[{id:1,type:"info",text:"Kas kelompok dimulai dengan modal "+formatRupiah(appState.totalModal),time:getCurrentTime()}];persistState()}
+renderApp();
+</script>
+</body>
+</html>
