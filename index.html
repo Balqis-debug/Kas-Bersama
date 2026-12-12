@@ -250,7 +250,7 @@ async function initCloud(){
       appState = {
         ...structuredClone(defaultState),
         ...parsed,
-        isAdmin: false,
+        isAdmin: appState.isAdmin,
         members: Array.isArray(parsed.members)
           ? parsed.members
           : structuredClone(defaultState.members),
