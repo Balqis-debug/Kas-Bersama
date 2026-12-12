@@ -88,7 +88,24 @@ body{font-family:Inter,sans-serif;background:#f1f5f9}
 <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">Pesan notifikasi</div>
 
 <script>
+
 const STORAGE_KEY = "kasBersamaData_v2";
+
+// KONEKSI FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSy5D5B2LiO3KN_LNq4uckbbkKdtJc8gKfx04",
+  authDomain: "kas-bersama-c7e0d.firebaseapp.com",
+  projectId: "kas-bersama-c7e0d",
+  storageBucket: "kas-bersama-c7e0d.firebasestorage.app",
+  messagingSenderId: "7520931590",
+  appId: "1:7520931590:web:c19563bcbcb291adf89887"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const cloudRef = db.collection("kasBersama").doc("dataUtama");
+let isCloudReady = false;
+
 const defaultState = {
  isAdmin:false, adminPin:"1234", adminWa:"6281234567890", totalModal:2000000,
  members:[
@@ -110,12 +127,26 @@ function loadState(){
 }
 let appState=loadState();
 let selectedMemberId=null;
+
 function persistState(){
- try{
-  const data={...appState,isAdmin:false};
-  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
- }catch(e){showToast("Penyimpanan gagal. Periksa ruang browser.");}
+  const data = {...appState, isAdmin:false};
+
+  // Simpan salinan lokal sebagai cadangan
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch(e) {
+    console.warn("Gagal menyimpan cadangan lokal", e);
+  }
+
+  // Simpan data utama ke Firebase
+  if (isCloudReady) {
+    cloudRef.set(data).catch(error => {
+      console.error("Gagal menyimpan ke Firebase:", error);
+      showToast("Gagal menyimpan ke cloud!");
+    });
+  }
 }
+
 function formatRupiah(n){return "Rp "+Number(n||0).toLocaleString("id-ID")}
 function getCurrentTime(){const d=new Date();return d.toLocaleDateString("id-ID",{day:"2-digit",month:"short"})+", "+d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}
 function showToast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.remove("opacity-0");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.add("opacity-0"),2500)}
@@ -171,7 +202,73 @@ function openEditModalKas(){if(!appState.isAdmin)return;document.getElementById(
 function saveTotalModal(){if(!appState.isAdmin)return;const val=Number(document.getElementById("input-total-modal").value),borrowed=appState.members.reduce((s,m)=>s+Number(m.loan||0),0);if(!Number.isSafeInteger(val)||val<borrowed){showToast("Modal tidak boleh lebih kecil dari total pinjaman");return}appState.totalModal=val;addLog("info","Total modal kas diubah menjadi "+formatRupiah(val));persistState();closeModal("modal-edit-kas");renderApp();showToast("Total modal kas diperbarui")}
 function clearLogs(){if(!appState.isAdmin)return;if(!confirm("Hapus seluruh catatan riwayat?"))return;appState.logs=[];persistState();renderApp();showToast("Catatan riwayat dibersihkan")}
 if(!appState.logs.length){appState.logs=[{id:1,type:"info",text:"Kas kelompok dimulai dengan modal "+formatRupiah(appState.totalModal),time:getCurrentTime()}];persistState()}
+
+async function initCloud(){
+  try {
+    showToast("Menghubungkan ke Firebase...");
+
+    const snapshot = await cloudRef.get();
+
+    if (snapshot.exists) {
+      const parsed = snapshot.data();
+
+      appState = {
+        ...structuredClone(defaultState),
+        ...parsed,
+        isAdmin: false,
+        members: Array.isArray(parsed.members)
+          ? parsed.members
+          : structuredClone(defaultState.members),
+        logs: Array.isArray(parsed.logs)
+          ? parsed.logs
+          : []
+      };
+
+    } else {
+      // Jika Firebase masih kosong,
+      // kirim data aplikasi yang sudah ada.
+      await cloudRef.set({
+        ...appState,
+        isAdmin: false
+      });
+    }
+
+    isCloudReady = true;
+    renderApp();
+    showToast("Data Firebase berhasil dimuat!");
+
+    // Dengarkan perubahan dari perangkat lain
+    cloudRef.onSnapshot(snapshot => {
+      if (!snapshot.exists) return;
+
+      const parsed = snapshot.data();
+
+      appState = {
+        ...structuredClone(defaultState),
+        ...parsed,
+        isAdmin: false,
+        members: Array.isArray(parsed.members)
+          ? parsed.members
+          : structuredClone(defaultState.members),
+        logs: Array.isArray(parsed.logs)
+          ? parsed.logs
+          : []
+      };
+
+      renderApp();
+    }, error => {
+      console.error("Sinkronisasi Firebase gagal:", error);
+      showToast("Koneksi sinkronisasi terputus");
+    });
+
+  } catch(error) {
+    console.error("Firebase error:", error);
+    showToast("Firebase gagal terhubung. Periksa koneksi dan Rules.");
+  }
+}
+
 renderApp();
+initCloud();
 </script>
 </body>
 </html>
